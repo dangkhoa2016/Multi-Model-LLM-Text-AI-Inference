@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "multi-model-llm-text-ai-inference"
+version = "1.0.0"
+description = "Model-agnostic, CPU-first text inference gateway with durable jobs"
+requires-python = ">=3.11"
+authors = [{name = "Đăng Khoa", email = "i.am@dangkhoa.dev"}]
+license = {file = "LICENSE"}
+dependencies = [
+  "fastapi>=0.115,<1", "uvicorn>=0.30,<1", "pydantic>=2.8,<3",
+  "sqlalchemy>=2.0,<3", "alembic>=1.13,<2", "httpx>=0.27,<1", "redis>=5,<7",
+]
+
+[project.optional-dependencies]
+postgres = ["psycopg[binary]>=3.2,<4"]
+live = ["psycopg[binary]>=3.2,<4", "cryptography>=44,<50"]
+modal = ["modal>=1.0,<2"]
+dev = ["pytest>=8,<10", "httpx>=0.27,<1", "ruff>=0.8,<1", "mypy>=1.13,<3", "nbformat>=5.10,<6"]
+notebook = ["nbformat>=5.10,<6", "ipykernel>=6,<8", "jupyterlab>=4,<5"]
+
+[project.scripts]
+llm-text-gateway = "multi_model_llm_text_ai_inference.local:run"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
+[tool.mypy]
+python_version = "3.11"
+warn_unused_ignores = true
+check_untyped_defs = true
+ignore_missing_imports = true
+
+[tool.coverage.run]
+source = ["multi_model_llm_text_ai_inference"]
+
+[tool.setuptools.package-data]
+multi_model_llm_text_ai_inference = ["*.gbnf"]
