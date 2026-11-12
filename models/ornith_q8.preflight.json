@@ -1,0 +1,15 @@
+{
+  "schema_version": "llama_cpp_candidate_profile_v1",
+  "model_id": "ornith_1_5_35b_a3b_q8",
+  "source_repo": "ornith-ai/Ornith-1.5-35B-A3B-GGUF",
+  "source_revision": "12393612fd4f730ff5aadc23e9b8f9648aa49ceb",
+  "source_license": "mit",
+  "filename": "Ornith-1.5-35B-Q8_0.gguf",
+  "expected_bytes": 37802149280,
+  "expected_sha256": "de46c4baf4b4dd85ea438bb0f757f21c38841a353506579979bba114311658c3",
+  "quantization": "Q8_0",
+  "tokenizer_repo": "ornith-ai/Ornith-1.5-35B-A3B-GGUF",
+  "tokenizer_revision": "12393612fd4f730ff5aadc23e9b8f9648aa49ceb",
+  "status": "metadata_only",
+  "gpu_validated": false
+}
