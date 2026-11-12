@@ -1,0 +1,38 @@
+{
+  "schema_version": "model_manifest_v1",
+  "publication_status": "example_only_not_validated",
+  "models": [
+    {
+      "model_id": "qwen3p8_flash_next",
+      "quantization": "UD-IQ4_XS",
+      "runtime": "strata",
+      "checkpoint_sha256": null,
+      "engine_digest": null,
+      "validated": false
+    },
+    {
+      "model_id": "ornith_1_5_35b_a3b",
+      "quantization": "Q8_0",
+      "runtime": "llama.cpp",
+      "checkpoint_sha256": null,
+      "engine_digest": null,
+      "validated": false
+    },
+    {
+      "model_id": "nanbeige4_3_33b",
+      "quantization": "Q8_0",
+      "runtime": "llama.cpp",
+      "checkpoint_sha256": null,
+      "engine_digest": null,
+      "validated": false
+    },
+    {
+      "model_id": "muse_glimmer_30b",
+      "quantization": "Q8_0",
+      "runtime": "llama.cpp",
+      "checkpoint_sha256": null,
+      "engine_digest": null,
+      "validated": false
+    }
+  ]
+}

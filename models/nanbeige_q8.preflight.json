@@ -1,0 +1,15 @@
+{
+  "schema_version": "llama_cpp_candidate_profile_v1",
+  "model_id": "nanbeige4_3_33b",
+  "source_repo": "CVLTAI/Nanbeige4.3-33B-GGUF",
+  "source_revision": "27beacab2a230715a74d1817eb6c1c8e785c06a9",
+  "source_license": "apache-2.0",
+  "filename": "Nanbeige4.3-33B-q8_0.gguf",
+  "expected_bytes": 35195128544,
+  "expected_sha256": "1f1961698180c0ff68d89d1ba057204538af5f6f4a0ac937c4ea5ec77a4f8472",
+  "quantization": "Q8_0",
+  "tokenizer_repo": "Nanbeige/Nanbeige4.3-33B",
+  "tokenizer_revision": "df919e1e2cf077a22204c78b6c826bf3db18bc08",
+  "status": "metadata_only",
+  "gpu_validated": false
+}

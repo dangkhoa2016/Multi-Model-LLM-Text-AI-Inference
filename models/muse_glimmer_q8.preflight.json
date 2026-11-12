@@ -1,0 +1,15 @@
+{
+  "schema_version": "llama_cpp_candidate_profile_v1",
+  "model_id": "muse_glimmer_30b",
+  "source_repo": "ggml-org/Muse-Glimmer-30B-GGUF",
+  "source_revision": "f7904564af4d624372d459825c1eaf23af73677c",
+  "source_license": "apache-2.0",
+  "filename": "Muse-Glimmer-30B-Q8_0.gguf",
+  "expected_bytes": 29612961088,
+  "expected_sha256": "2c280b3334b8d980412cf26e1ef62b65cea293e99cce1a8d8b934aa17c2c0bce",
+  "quantization": "Q8_0",
+  "tokenizer_repo": "ggml-org/Muse-Glimmer-30B-GGUF",
+  "tokenizer_revision": "f7904564af4d624372d459825c1eaf23af73677c",
+  "status": "metadata_only",
+  "gpu_validated": false
+}
