@@ -1,0 +1,93 @@
+name: CPU validation and PostgreSQL reliability
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cpu-and-postgres:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.11', '3.12']
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: llm_test
+          POSTGRES_PASSWORD: llm_test
+          POSTGRES_DB: llm_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd=pg_isready
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      LLM_TEXT_TEST_POSTGRESQL_URL: postgresql+psycopg://llm_test:llm_test@127.0.0.1:5432/llm_test
+      LLM_TEXT_MIGRATION_DATABASE_URL: postgresql+psycopg://llm_test:llm_test@127.0.0.1:5432/llm_test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pip install -e '.[dev,postgres]'
+      - name: Capture resolved CPU dependencies (no secrets)
+        run: |
+          python -V > resolved-cpu-deps.txt
+          python -m pip list --format=freeze >> resolved-cpu-deps.txt
+          python - <<'PY'
+          import json
+          import os
+          import platform
+          from pathlib import Path
+
+          repository = os.environ["GITHUB_REPOSITORY"]
+          run_id = os.environ["GITHUB_RUN_ID"]
+          metadata = {
+              "source_sha": os.environ["GITHUB_SHA"],
+              "run_id": run_id,
+              "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+              "repository": repository,
+              "run_url": f"{os.environ['GITHUB_SERVER_URL']}/{repository}/actions/runs/{run_id}",
+              "python_version": platform.python_version(),
+              "python_implementation": platform.python_implementation(),
+              "platform": platform.platform(),
+          }
+          Path("resolved-cpu-deps-metadata.json").write_text(
+              json.dumps(metadata, indent=2) + "\n", encoding="utf-8",
+          )
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: resolved-cpu-deps-py${{ matrix.python-version }}
+          path: |
+            resolved-cpu-deps.txt
+            resolved-cpu-deps-metadata.json
+          retention-days: 30
+      - name: Install and verify database schema (CPU only)
+        run: |
+          PYTHONPATH=src python -m alembic -c db/alembic.ini upgrade head
+          PYTHONPATH=src python -m alembic -c db/alembic.ini current --check-heads
+      - name: Full CPU test suite (including cross-process PostgreSQL)
+        run: python -m pytest -q
+      - name: Lint / syntax / publication checks
+        run: |
+          python -m ruff check .
+          python -m compileall -q src scripts tests db modal_app.py
+          python scripts/check_structure.py
+          python -m mypy src/multi_model_llm_text_ai_inference/config.py src/multi_model_llm_text_ai_inference/registry.py
+          python -m pip check
+  clean-quickstart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Verify isolated install without Modal, PostgreSQL or GPU
+        run: |
+          python -m venv .quickstart-venv
+          .quickstart-venv/bin/python -m pip install -e '.[dev]'
+          .quickstart-venv/bin/python -m pytest -q tests/test_api.py
