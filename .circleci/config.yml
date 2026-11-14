@@ -1,0 +1,188 @@
+version: 2.1
+
+jobs:
+  cpu-and-postgres:
+    parameters:
+      python-version:
+        type: string
+    docker:
+      - image: cimg/python:<< parameters.python-version >>
+      - image: redis:7-alpine
+      - image: postgres:15
+        environment:
+          POSTGRES_USER: llm_test
+          POSTGRES_PASSWORD: llm_test
+          POSTGRES_DB: llm_test
+    resource_class: medium
+    environment:
+      LLM_TEXT_TEST_REDIS_URL: redis://127.0.0.1:6379/0
+      LLM_TEXT_TEST_POSTGRESQL_URL: postgresql+psycopg://llm_test:llm_test@127.0.0.1:5432/llm_test
+      LLM_TEXT_MIGRATION_DATABASE_URL: postgresql+psycopg://llm_test:llm_test@127.0.0.1:5432/llm_test
+      LLM_TEXT_MODE: mock
+    steps:
+      - checkout
+      - run:
+          name: Install CPU and PostgreSQL dependencies
+          command: python -m pip install -e '.[dev,postgres]'
+      - run:
+          name: Capture dependency evidence
+          command: |
+            mkdir -p /tmp/ci-deps
+            python -V > /tmp/ci-deps/resolved-cpu-deps.txt
+            python -m pip list --format=freeze >> /tmp/ci-deps/resolved-cpu-deps.txt
+            python - \<<'PY'
+            import json
+            import os
+            import platform
+            import subprocess
+            from pathlib import Path
+            metadata = {
+                "ci_provider": "circleci",
+                "source_sha": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+                "pipeline_id": "<< pipeline.id >>",
+                "workflow_id": os.environ["CIRCLE_WORKFLOW_ID"],
+                "job_number": os.environ["CIRCLE_BUILD_NUM"],
+                "job_url": os.environ["CIRCLE_BUILD_URL"],
+                "repository": f"{os.environ['CIRCLE_PROJECT_USERNAME']}/{os.environ['CIRCLE_PROJECT_REPONAME']}",
+                "python_version": platform.python_version(),
+                "python_implementation": platform.python_implementation(),
+                "platform": platform.platform(),
+            }
+            Path("/tmp/ci-deps/resolved-cpu-deps-metadata.json").write_text(
+                json.dumps(metadata, indent=2) + "\n", encoding="utf-8",
+            )
+            PY
+      - store_artifacts:
+          path: /tmp/ci-deps
+          destination: resolved-cpu-deps-py<< parameters.python-version >>
+      - run:
+          name: Wait for isolated PostgreSQL and apply migrations
+          command: |
+            python - \<<'PY'
+            import os
+            import time
+            import psycopg
+            dsn = os.environ["LLM_TEXT_TEST_POSTGRESQL_URL"].replace(
+                "postgresql+psycopg://", "postgresql://", 1,
+            )
+            for _ in range(60):
+                try:
+                    with psycopg.connect(dsn, connect_timeout=2):
+                        break
+                except psycopg.OperationalError:
+                    time.sleep(1)
+            else:
+                raise SystemExit("Isolated PostgreSQL service did not become ready")
+            PY
+            PYTHONPATH=src python -m alembic -c db/alembic.ini upgrade head
+            PYTHONPATH=src python -m alembic -c db/alembic.ini current --check-heads
+      - run:
+          name: Full CPU and PostgreSQL test suite
+          command: |
+            mkdir -p /tmp/test-results
+            if [ -f README.md ] && [ -f README.vi.md ]; then
+              python -m pytest -q --junitxml=/tmp/test-results/pytest.xml
+            else
+              python -m pytest -q --ignore=tests/test_publication_readiness.py --junitxml=/tmp/test-results/pytest.xml
+            fi
+      - store_test_results:
+          path: /tmp/test-results
+      - run:
+          name: Lint, syntax and publication checks
+          command: |
+            python -m ruff check .
+            python -m compileall -q src scripts tests db modal_app.py
+            if [ -f README.md ] && [ -f README.vi.md ]; then
+              python scripts/check_structure.py
+            fi
+            python -m mypy src/multi_model_llm_text_ai_inference/config.py src/multi_model_llm_text_ai_inference/registry.py
+            python -m pip check
+  clean-quickstart:
+    docker:
+      - image: cimg/python:3.12
+    resource_class: medium
+    environment:
+      LLM_TEXT_MODE: mock
+    steps:
+      - checkout
+      - run:
+          name: Verify isolated install without Modal or GPU
+          command: |
+            python -m venv /tmp/quickstart-venv
+            /tmp/quickstart-venv/bin/python -m pip install -e '.[dev]'
+            mkdir -p /tmp/test-results
+            /tmp/quickstart-venv/bin/python -m pytest -q tests/test_api.py --junitxml=/tmp/test-results/pytest.xml
+      - store_test_results:
+          path: /tmp/test-results
+      - run:
+          name: Run bilingual job and Chat Completions quickstarts
+          command: |
+            if [ ! -f README.md ] || [ ! -f README.vi.md ]; then exit 0; fi
+            for guide in docs/CLIENT_INTEGRATION.md docs/CLIENT_INTEGRATION.vi.md; do
+              recipes=$(mktemp)
+              sed -n '/^<!-- local-quickstart-recipes -->$/,$p' "$guide" > "$recipes"
+              quickstart=$(mktemp)
+              awk '/^```bash$/ { copy = 1; next } /^```$/ && copy { exit } copy' "$recipes" > "$quickstart"
+              bash -e "$quickstart" | tee "$quickstart.log"
+              grep -Fx 'POST HTTP 202' "$quickstart.log"
+              grep -Fx 'GET HTTP 200' "$quickstart.log"
+              rm "$quickstart" "$quickstart.log"
+              chat=$(mktemp)
+              awk '/^```bash$/ { n++; if (n == 2) { copy = 1; next } } /^```$/ && copy { exit } copy' "$recipes" > "$chat"
+              test -s "$chat"
+              bash -e "$chat" | tee "$chat.log"
+              test "$(grep -c -x 'CHAT HTTP 200' "$chat.log")" = 2
+              grep -Fx 'CHAT REPLAY PASS' "$chat.log"
+              rm "$chat" "$chat.log" "$recipes"
+            done
+      - run:
+          name: Build release artifacts and record provenance
+          command: |
+            if [ ! -f README.md ] || [ ! -f README.vi.md ]; then exit 0; fi
+            /tmp/quickstart-venv/bin/python -m pip install build
+            /tmp/quickstart-venv/bin/python -m build --outdir /tmp/release-dist
+            /tmp/quickstart-venv/bin/python - \<<'PY'
+            import hashlib
+            import json
+            import os
+            import subprocess
+            from pathlib import Path
+            from zipfile import ZipFile
+            directory = Path("/tmp/release-dist")
+            files = sorted(directory.iterdir())
+            (wheel,) = directory.glob("*.whl")
+            version = Path("VERSION").read_text().strip()
+            with ZipFile(wheel) as archive:
+                (metadata,) = [name for name in archive.namelist() if name.endswith(".dist-info/METADATA")]
+                assert f"Version: {version}" in archive.read(metadata).decode().splitlines()
+            assert version == "1.0.0"
+            provenance = {
+                "version": version,
+                "ci_provider": "circleci",
+                "source_sha": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+                "pipeline_id": "<< pipeline.id >>",
+                "workflow_id": os.environ["CIRCLE_WORKFLOW_ID"],
+                "job_number": os.environ["CIRCLE_BUILD_NUM"],
+                "job_url": os.environ["CIRCLE_BUILD_URL"],
+                "sha256": {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in files},
+            }
+            (directory / "provenance.json").write_text(json.dumps(provenance, indent=2) + "\n")
+            PY
+      - store_artifacts:
+          path: /tmp/release-dist
+          destination: release-build
+
+workflows:
+  cpu-validation:
+    jobs:
+      - cpu-and-postgres:
+          matrix:
+            parameters:
+              python-version: ["3.11", "3.12"]
+          filters:
+            tags:
+              ignore: /.*/
+      - clean-quickstart:
+          filters:
+            tags:
+              ignore: /.*/

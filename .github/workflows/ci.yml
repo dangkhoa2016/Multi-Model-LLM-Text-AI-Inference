@@ -1,0 +1,175 @@
+name: CPU validation and PostgreSQL reliability
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cpu-and-postgres:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.11', '3.12']
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: llm_test
+          POSTGRES_PASSWORD: llm_test
+          POSTGRES_DB: llm_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd=pg_isready
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      LLM_TEXT_TEST_REDIS_URL: redis://127.0.0.1:6379/0
+      LLM_TEXT_MODE: mock
+      LLM_TEXT_TEST_POSTGRESQL_URL: postgresql+psycopg://llm_test:llm_test@127.0.0.1:5432/llm_test
+      LLM_TEXT_MIGRATION_DATABASE_URL: postgresql+psycopg://llm_test:llm_test@127.0.0.1:5432/llm_test
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pip install -e '.[dev,postgres]'
+      - name: Capture resolved CPU dependencies (no secrets)
+        run: |
+          python -V > resolved-cpu-deps.txt
+          python -m pip list --format=freeze >> resolved-cpu-deps.txt
+          python - <<'PY'
+          import json
+          import os
+          import platform
+          from pathlib import Path
+
+          repository = os.environ["GITHUB_REPOSITORY"]
+          run_id = os.environ["GITHUB_RUN_ID"]
+          metadata = {
+              "source_sha": os.environ["GITHUB_SHA"],
+              "run_id": run_id,
+              "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+              "repository": repository,
+              "run_url": f"{os.environ['GITHUB_SERVER_URL']}/{repository}/actions/runs/{run_id}",
+              "python_version": platform.python_version(),
+              "python_implementation": platform.python_implementation(),
+              "platform": platform.platform(),
+          }
+          Path("resolved-cpu-deps-metadata.json").write_text(
+              json.dumps(metadata, indent=2) + "\n", encoding="utf-8",
+          )
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: resolved-cpu-deps-py${{ matrix.python-version }}
+          path: |
+            resolved-cpu-deps.txt
+            resolved-cpu-deps-metadata.json
+          retention-days: 30
+      - name: Install and verify database schema (CPU only)
+        run: |
+          PYTHONPATH=src python -m alembic -c db/alembic.ini upgrade head
+          PYTHONPATH=src python -m alembic -c db/alembic.ini current --check-heads
+      - name: Full CPU test suite (including cross-process PostgreSQL)
+        run: |
+          if [ -n "$(git log -1 --format=%H -- README.md README.vi.md)" ]; then
+            python -m pytest -q
+          else
+            python -m pytest -q --ignore=tests/test_publication_readiness.py
+          fi
+      - name: Lint / syntax / publication checks
+        run: |
+          python -m ruff check .
+          python -m compileall -q src scripts tests db modal_app.py
+          if [ -n "$(git log -1 --format=%H -- README.md README.vi.md)" ]; then
+            python scripts/check_structure.py
+          fi
+          python -m mypy src/multi_model_llm_text_ai_inference/config.py src/multi_model_llm_text_ai_inference/registry.py
+          python -m pip check
+  clean-quickstart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Verify isolated install without Modal, PostgreSQL or GPU
+        run: |
+          python -m venv .quickstart-venv
+          .quickstart-venv/bin/python -m pip install -e '.[dev]'
+          .quickstart-venv/bin/python -m pytest -q tests/test_api.py
+      - name: Check whether this revision has reached README publication
+        id: publication
+        shell: bash
+        run: |
+          if [ -n "$(git log -1 --format=%H -- README.md README.vi.md)" ]; then
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'ready=false' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Run bilingual job and Chat Completions quickstarts
+        if: steps.publication.outputs.ready == 'true'
+        shell: bash
+        run: |
+          for guide in docs/CLIENT_INTEGRATION.md docs/CLIENT_INTEGRATION.vi.md; do
+            recipes=$(mktemp)
+            sed -n '/^<!-- local-quickstart-recipes -->$/,$p' "$guide" > "$recipes"
+            quickstart=$(mktemp)
+            awk '/^```bash$/ { copy = 1; next } /^```$/ && copy { exit } copy' "$recipes" > "$quickstart"
+            bash -e "$quickstart" | tee "$quickstart.log"
+            grep -Fx 'POST HTTP 202' "$quickstart.log"
+            grep -Fx 'GET HTTP 200' "$quickstart.log"
+            rm "$quickstart" "$quickstart.log"
+            chat=$(mktemp)
+            awk '/^```bash$/ { n++; if (n == 2) { copy = 1; next } } /^```$/ && copy { exit } copy' "$recipes" > "$chat"
+            test -s "$chat"
+            bash -e "$chat" | tee "$chat.log"
+            test "$(grep -c -x 'CHAT HTTP 200' "$chat.log")" = 2
+            grep -Fx 'CHAT REPLAY PASS' "$chat.log"
+            rm "$chat" "$chat.log" "$recipes"
+          done
+      - name: Build release artifacts and record provenance
+        if: steps.publication.outputs.ready == 'true'
+        run: |
+          .quickstart-venv/bin/python -m pip install build
+          .quickstart-venv/bin/python -m build --outdir release-dist
+          .quickstart-venv/bin/python - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          directory = Path("release-dist")
+          files = sorted(directory.iterdir())
+          (wheel,) = directory.glob("*.whl")
+          version = Path("VERSION").read_text().strip()
+          with ZipFile(wheel) as archive:
+              (metadata,) = [name for name in archive.namelist() if name.endswith(".dist-info/METADATA")]
+              assert f"Version: {version}" in archive.read(metadata).decode().splitlines()
+          provenance = {
+              "version": version,
+              "source_sha": os.environ["GITHUB_SHA"],
+              "run_id": os.environ["GITHUB_RUN_ID"],
+              "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+              "sha256": {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in files},
+          }
+          (directory / "provenance.json").write_text(json.dumps(provenance, indent=2) + "\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: steps.publication.outputs.ready == 'true'
+        with:
+          name: release-build-${{ github.sha }}
+          path: release-dist/
+          if-no-files-found: error
