@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: "Private security reporting / Báo lỗi bảo mật riêng tư"
+    url: "https://github.com/dangkhoa2016"
+    about: "Please contact the maintainer privately; do not post secrets. / Hãy liên hệ riêng, không công khai token."
