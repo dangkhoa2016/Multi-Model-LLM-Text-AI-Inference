@@ -1,0 +1,14 @@
+# Async reliability — English
+
+> 🌐 Language / Ngôn ngữ: **English** | [Tiếng Việt](ASYNC_RELIABILITY.vi.md)
+
+
+CPU phase: PostgreSQL/SQLite metadata (owner, request ID, idempotency key, digests, resolved immutable model IDs, synthetic result), unique constraints on `(client_id, request_id)` and `(client_id, idempotency_key)`, transactional client/model row locks for PostgreSQL idempotency and claim coordination, without usage quotas. Replays return the same job; conflicting submissions return 409. GET by-request recovers a missing POST response. A mock run now uses claim-token-fenced conditional start/finish transitions; this is not yet a remote GPU worker lease protocol. Raw prompts are not stored. For local SQLite use a single process.
+
+The CPU phase includes attempt records, claim fencing, uncertain-state classification, explicit confirmed-failure retries, stale inspection and terminal retention. Private GPU deployments share claim fencing and durable job identity through PostgreSQL, without application-level daily admission reservations. Remote leases, heartbeat, actual USD budgeting and safe cancellation remain unqualified. The default `mock` mode runs synthetic CPU work inside the Gateway. One controlled `modal-cpu-mock` job completed end-to-end: a real Modal worker call, fenced start/finish, durable `modal_call_id`, idempotent replay and rollback to `mock`. Remote mode remains opt-in and requires environment-specific authorization. GPU modes require explicit opt-in. See the [qualification matrix](QUALIFICATION_MATRIX.md) for deployment evidence.
+
+## Durable CPU run lifecycle
+
+PostgreSQL admission holds a client lock, then model locks in sorted order. Each run attempt has a unique `(job_id, model_id, attempt_count)`, one claim token, distinct dispatch and execution timestamps, and an optional provider call ID. A worker must win a conditional database update for both start and finish; a stale or guessed claim token cannot complete a run. A run with uncertain dispatch or execution is not treated as confirmed failure. The authenticated, job-owner-scoped POST retry route is `/v1/jobs/{job_id}/runs/{run_id}/retry`, and only the latest **confirmed failed** run may be retried. The legacy `LLM_TEXT_MAX_RETRY_ATTEMPTS` setting is not an active inference admission quota. The default local CPU mock completes synchronously; an opt-in remote **Modal CPU mock** worker passed one controlled deployment validation run, not a distributed production load test. Private GPU workers use fenced claims. Remote heartbeat leases remain unimplemented. The operator reconcile script only marks overdue work uncertain. Retention purge excludes all uncertain jobs.
+
+PostgreSQL cross-process concurrency regression tests are included in GitHub Actions with a PostgreSQL 15 service, but the local SQLite test suite alone does not validate production infrastructure. No inference is started by the tests.
