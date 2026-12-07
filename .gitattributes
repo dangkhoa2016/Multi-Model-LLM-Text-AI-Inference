@@ -1,0 +1,2 @@
+# Keep original upstream legal text bytes unchanged.
+models/licenses/*-LICENSE.txt -text -whitespace

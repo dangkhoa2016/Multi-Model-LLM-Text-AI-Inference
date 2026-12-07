@@ -1,0 +1,134 @@
+[
+  {
+    "key": "qwen-gguf",
+    "repo": "unsloth/Qwen3.8-Flash-Next-GGUF",
+    "requested_revision": "f5d175de2cf7f720d45d6064019a81fcf056e986",
+    "metadata_url": "https://huggingface.co/api/models/unsloth/Qwen3.8-Flash-Next-GGUF/revision/f5d175de2cf7f720d45d6064019a81fcf056e986",
+    "resolved_revision": "f5d175de2cf7f720d45d6064019a81fcf056e986",
+    "license": "other",
+    "license_tags": [
+      "license:other"
+    ],
+    "base_model": [
+      "Qwen/Qwen3.8-Flash-Next"
+    ],
+    "legal_files": [],
+    "status": "metadata_verified"
+  },
+  {
+    "key": "ornith-gguf",
+    "repo": "ornith-ai/Ornith-1.5-35B-A3B-GGUF",
+    "requested_revision": "12393612fd4f730ff5aadc23e9b8f9648aa49ceb",
+    "metadata_url": "https://huggingface.co/api/models/ornith-ai/Ornith-1.5-35B-A3B-GGUF/revision/12393612fd4f730ff5aadc23e9b8f9648aa49ceb",
+    "resolved_revision": "12393612fd4f730ff5aadc23e9b8f9648aa49ceb",
+    "license": "mit",
+    "license_tags": [
+      "license:mit"
+    ],
+    "base_model": null,
+    "legal_files": [],
+    "status": "metadata_verified"
+  },
+  {
+    "key": "nanbeige-gguf",
+    "repo": "CVLTAI/Nanbeige4.3-33B-GGUF",
+    "requested_revision": "27beacab2a230715a74d1817eb6c1c8e785c06a9",
+    "metadata_url": "https://huggingface.co/api/models/CVLTAI/Nanbeige4.3-33B-GGUF/revision/27beacab2a230715a74d1817eb6c1c8e785c06a9",
+    "resolved_revision": "27beacab2a230715a74d1817eb6c1c8e785c06a9",
+    "license": "apache-2.0",
+    "license_tags": [
+      "license:apache-2.0"
+    ],
+    "base_model": "Nanbeige/Nanbeige4.3-33B",
+    "legal_files": [],
+    "status": "metadata_verified"
+  },
+  {
+    "key": "muse-gguf",
+    "repo": "ggml-org/Muse-Glimmer-30B-GGUF",
+    "requested_revision": "f7904564af4d624372d459825c1eaf23af73677c",
+    "metadata_url": "https://huggingface.co/api/models/ggml-org/Muse-Glimmer-30B-GGUF/revision/f7904564af4d624372d459825c1eaf23af73677c",
+    "resolved_revision": "f7904564af4d624372d459825c1eaf23af73677c",
+    "license": "apache-2.0",
+    "license_tags": [
+      "license:apache-2.0"
+    ],
+    "base_model": [
+      "meta-models/Muse-Glimmer-30B"
+    ],
+    "legal_files": [],
+    "status": "metadata_verified"
+  },
+  {
+    "key": "qwen-base",
+    "repo": "Qwen/Qwen3.8-Flash-Next",
+    "requested_revision": "main",
+    "metadata_url": "https://huggingface.co/api/models/Qwen/Qwen3.8-Flash-Next/revision/main",
+    "resolved_revision": "812d96e10a0dd82b69d749e68693698cf6c36daa",
+    "license": "other",
+    "license_tags": [
+      "license:other"
+    ],
+    "base_model": null,
+    "legal_files": [
+      {
+        "name": "qwen-base-LICENSE",
+        "url": "https://huggingface.co/Qwen/Qwen3.8-Flash-Next/resolve/812d96e10a0dd82b69d749e68693698cf6c36daa/LICENSE",
+        "sha256": "a0dc422560841fd68e06d974907f8b4c709bca44a67daad2b528437bdf676c08",
+        "bytes": 3235
+      }
+    ],
+    "status": "metadata_verified"
+  },
+  {
+    "key": "ornith-base",
+    "repo": "ornith-ai/Ornith-1.5-35B-A3B",
+    "requested_revision": "main",
+    "metadata_url": "https://huggingface.co/api/models/ornith-ai/Ornith-1.5-35B-A3B/revision/main",
+    "resolved_revision": "10fbf86fed7ecee4a061f8b499a618f46001cac1",
+    "license": "mit",
+    "license_tags": [
+      "license:mit"
+    ],
+    "base_model": null,
+    "legal_files": [],
+    "status": "metadata_verified"
+  },
+  {
+    "key": "nanbeige-base",
+    "repo": "Nanbeige/Nanbeige4.3-33B",
+    "requested_revision": "main",
+    "metadata_url": "https://huggingface.co/api/models/Nanbeige/Nanbeige4.3-33B/revision/main",
+    "resolved_revision": "df919e1e2cf077a22204c78b6c826bf3db18bc08",
+    "license": "apache-2.0",
+    "license_tags": [
+      "license:apache-2.0"
+    ],
+    "base_model": [
+      "Nanbeige/Nanbeige4.3-33B-Base"
+    ],
+    "legal_files": [],
+    "status": "metadata_verified"
+  },
+  {
+    "key": "muse-base",
+    "repo": "meta-models/Muse-Glimmer-30B",
+    "requested_revision": "main",
+    "metadata_url": "https://huggingface.co/api/models/meta-models/Muse-Glimmer-30B/revision/main",
+    "resolved_revision": "1297fd7dfeac4598948a5d15886968435c81c2b7",
+    "license": "apache-2.0",
+    "license_tags": [
+      "license:apache-2.0"
+    ],
+    "base_model": null,
+    "legal_files": [
+      {
+        "name": "muse-base-LICENSE",
+        "url": "https://huggingface.co/meta-models/Muse-Glimmer-30B/resolve/1297fd7dfeac4598948a5d15886968435c81c2b7/LICENSE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "bytes": 11358
+      }
+    ],
+    "status": "metadata_verified"
+  }
+]
