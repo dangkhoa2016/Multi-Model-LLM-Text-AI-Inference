@@ -11,7 +11,7 @@ authors = [{name = "Đăng Khoa", email = "i.am@dangkhoa.dev"}]
 license = {file = "LICENSE"}
 dependencies = [
   "fastapi>=0.115,<1", "uvicorn>=0.30,<1", "pydantic>=2.8,<3",
-  "sqlalchemy>=2.0,<3", "alembic>=1.13,<2", "httpx>=0.27,<1", "redis>=5,<7",
+  "sqlalchemy>=2.0,<3", "alembic>=1.13,<2", "httpx>=0.27,<1", "redis>=5,<9",
 ]
 
 [project.optional-dependencies]
